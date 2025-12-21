@@ -1,18 +1,63 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { relations } from "drizzle-orm";
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+// === TABLE DEFINITIONS ===
+export const games = pgTable("games", {
+  id: serial("id").primaryKey(),
+  code: text("code").notNull().unique(), // Random unique code for the session
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const players = pgTable("players", {
+  id: serial("id").primaryKey(),
+  gameId: integer("game_id").notNull(),
+  name: text("name").notNull(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export const assignments = pgTable("assignments", {
+  id: serial("id").primaryKey(),
+  gameId: integer("game_id").notNull(),
+  giverId: integer("giver_id").notNull(),
+  receiverId: integer("receiver_id").notNull(),
+});
+
+// === RELATIONS ===
+export const gamesRelations = relations(games, ({ many }) => ({
+  players: many(players),
+  assignments: many(assignments),
+}));
+
+export const playersRelations = relations(players, ({ one }) => ({
+  game: one(games, { fields: [players.gameId], references: [games.id] }),
+}));
+
+export const assignmentsRelations = relations(assignments, ({ one }) => ({
+  game: one(games, { fields: [assignments.gameId], references: [games.id] }),
+  giver: one(players, { fields: [assignments.giverId], references: [players.id], relationName: "giving" }),
+  receiver: one(players, { fields: [assignments.receiverId], references: [players.id], relationName: "receiving" }),
+}));
+
+// === SCHEMAS ===
+export const insertGameSchema = createInsertSchema(games).omit({ id: true, createdAt: true });
+export const insertPlayerSchema = createInsertSchema(players).omit({ id: true });
+export const insertAssignmentSchema = createInsertSchema(assignments).omit({ id: true });
+
+// === TYPES ===
+export type Game = typeof games.$inferSelect;
+export type Player = typeof players.$inferSelect;
+export type Assignment = typeof assignments.$inferSelect;
+
+export type CreateGameRequest = {
+  playerNames: string[];
+};
+
+export type GameDetailsResponse = {
+  game: Game;
+  players: Player[];
+  assignments: (Assignment & { 
+    giverName: string; 
+    receiverName: string; 
+  })[];
+};

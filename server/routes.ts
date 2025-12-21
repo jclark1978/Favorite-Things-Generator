@@ -1,16 +1,50 @@
 import type { Express } from "express";
-import { createServer, type Server } from "http";
+import type { Server } from "http";
 import { storage } from "./storage";
+import { api } from "@shared/routes";
+import { z } from "zod";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  
+  app.post(api.games.create.path, async (req, res) => {
+    try {
+      const input = api.games.create.input.parse(req.body);
+      
+      // Additional validation logic if needed
+      if (new Set(input.playerNames).size !== input.playerNames.length) {
+        return res.status(400).json({ message: "Player names must be unique" });
+      }
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+      const game = await storage.createGame(input.playerNames);
+      res.status(201).json({ code: game.code });
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({
+          message: err.errors[0].message,
+          field: err.errors[0].path.join('.'),
+        });
+      }
+      throw err;
+    }
+  });
+
+  app.get(api.games.get.path, async (req, res) => {
+    const code = req.params.code;
+    const gameDetails = await storage.getGameByCode(code);
+    
+    if (!gameDetails) {
+      return res.status(404).json({ message: "Game not found" });
+    }
+
+    res.json({
+      game: { id: gameDetails.id, code: gameDetails.code, createdAt: gameDetails.createdAt },
+      players: gameDetails.players,
+      assignments: gameDetails.assignments
+    });
+  });
 
   return httpServer;
 }
