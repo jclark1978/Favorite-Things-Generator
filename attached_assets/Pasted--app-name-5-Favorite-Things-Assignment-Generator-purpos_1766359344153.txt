@@ -1,0 +1,99 @@
+{
+  "app_name": "5 Favorite Things Assignment Generator",
+  "purpose": "Generate random gift recipient assignments for the '5 Favorite Things' gift exchange game, ensuring each participant is assigned exactly five other participants and never themselves.",
+  "inputs": {
+    "number_of_players": {
+      "type": "integer",
+      "description": "Total number of participants playing the game.",
+      "constraints": {
+        "minimum": 6
+      }
+    },
+    "player_names": {
+      "type": "array",
+      "description": "List of participant names. Must match number_of_players.",
+      "items": {
+        "type": "string"
+      },
+      "constraints": {
+        "unique_items": true,
+        "length_equals": "number_of_players"
+      }
+    }
+  },
+  "validation_rules": [
+    "number_of_players must be >= 6",
+    "player_names length must equal number_of_players",
+    "player_names must contain no duplicates",
+    "player_names must not contain empty values"
+  ],
+  "output": {
+    "type": "object",
+    "description": "Mapping of each player to exactly five assigned recipients.",
+    "structure": {
+      "player_name": {
+        "assigned_recipients": [
+          "recipient_name_1",
+          "recipient_name_2",
+          "recipient_name_3",
+          "recipient_name_4",
+          "recipient_name_5"
+        ]
+      }
+    }
+  },
+  "algorithm": {
+    "name": "Circular Shuffle Assignment",
+    "steps": [
+      "Create an array 'players' from player_names",
+      "Randomly shuffle the 'players' array",
+      "For each player at index i in the shuffled array:",
+      "Assign the next five players using circular indexing:",
+      "Recipients = players[(i+1) % N] through players[(i+5) % N]"
+    ],
+    "guarantees": [
+      "No player is assigned to themselves",
+      "Each player receives exactly five unique recipients",
+      "Each player is assigned exactly five times as a recipient",
+      "Works for any number_of_players >= 6"
+    ]
+  },
+  "ui_flow": [
+    {
+      "screen": "Player Count Input",
+      "elements": ["number_of_players"],
+      "actions": ["validate", "continue"]
+    },
+    {
+      "screen": "Player Names Input",
+      "elements": ["player_names"],
+      "actions": ["validate", "generate_assignments"]
+    },
+    {
+      "screen": "Results",
+      "views": [
+        "admin_view_all_assignments",
+        "individual_view_per_player"
+      ],
+      "actions": ["copy", "export_csv", "reset"]
+    }
+  ],
+  "error_messages": {
+    "too_few_players": "At least 6 players are required to assign 5 recipients per person.",
+    "name_mismatch": "The number of names entered must match the number of players.",
+    "duplicate_names": "Each player name must be unique.",
+    "empty_name": "Player names cannot be empty."
+  },
+  "optional_extensions": {
+    "exclusion_rules": {
+      "description": "Allow specifying people a player cannot be assigned to.",
+      "complexity_note": "Requires constraint-based assignment with retries or backtracking."
+    },
+    "privacy_mode": {
+      "description": "Allow revealing assignments one player at a time."
+    },
+    "fairness_controls": {
+      "description": "Limit mutual pairings and reshuffle if threshold exceeded."
+    }
+  }
+}
