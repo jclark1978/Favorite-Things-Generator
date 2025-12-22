@@ -1,9 +1,11 @@
 import { motion } from "framer-motion";
 import { Gift, Sparkles, Edit2, Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useQueryClient } from "@tanstack/react-query";
+import { api } from "@shared/routes";
 
 interface AssignmentCardProps {
   giverName: string;
@@ -18,9 +20,16 @@ export function AssignmentCard({ giverName, giverId, recipients, index, gameCode
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(giverName);
   const [isSaving, setIsSaving] = useState(false);
+  const [displayName, setDisplayName] = useState(giverName);
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    setDisplayName(giverName);
+    setEditValue(giverName);
+  }, [giverName]);
 
   const handleEdit = async () => {
-    if (!gameCode || !editValue.trim() || editValue === giverName) {
+    if (!gameCode || !editValue.trim() || editValue === displayName) {
       setIsEditing(false);
       return;
     }
@@ -34,7 +43,10 @@ export function AssignmentCard({ giverName, giverId, recipients, index, gameCode
       });
 
       if (res.ok) {
+        setDisplayName(editValue);
         setIsEditing(false);
+        // Invalidate and refetch the game data
+        await queryClient.invalidateQueries({ queryKey: [api.games.get.path, gameCode] });
         onEditComplete?.();
       }
     } catch (error) {
@@ -45,7 +57,7 @@ export function AssignmentCard({ giverName, giverId, recipients, index, gameCode
   };
 
   const handleCancel = () => {
-    setEditValue(giverName);
+    setEditValue(displayName);
     setIsEditing(false);
   };
 
@@ -94,7 +106,7 @@ export function AssignmentCard({ giverName, giverId, recipients, index, gameCode
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
-                  <h3 className="text-2xl font-display font-bold text-foreground">{giverName}</h3>
+                  <h3 className="text-2xl font-display font-bold text-foreground">{displayName}</h3>
                   <button
                     onClick={() => setIsEditing(true)}
                     className="p-1 rounded hover:bg-muted/50 opacity-0 group-hover:opacity-100 transition-opacity"
