@@ -52,3 +52,40 @@ export function useCreateGame() {
     },
   });
 }
+
+export function useShuffleGame() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (code: string) => {
+      const url = buildUrl(api.games.shuffle.path, { code });
+      const res = await fetch(url, {
+        method: api.games.shuffle.method,
+      });
+
+      if (!res.ok) {
+        if (res.status === 404) {
+          throw new Error("Game not found");
+        }
+        throw new Error("Failed to shuffle game");
+      }
+
+      return api.games.shuffle.responses[200].parse(await res.json());
+    },
+    onSuccess: (_, code) => {
+      queryClient.invalidateQueries({ queryKey: [api.games.get.path, code] });
+      toast({
+        title: "Shuffled!",
+        description: "Recipients have been reshuffled.",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error shuffling",
+        description: error instanceof Error ? error.message : "Failed to shuffle recipients",
+        variant: "destructive",
+      });
+    },
+  });
+}

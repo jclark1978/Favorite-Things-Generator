@@ -1,9 +1,9 @@
 import { useEffect, useState, useMemo } from "react";
 import { useRoute, Link } from "wouter";
-import { useGame } from "@/hooks/use-games";
+import { useGame, useShuffleGame } from "@/hooks/use-games";
 import confetti from "canvas-confetti";
 import { motion } from "framer-motion";
-import { Loader2, ArrowLeft, RefreshCw, Grid, List } from "lucide-react";
+import { Loader2, ArrowLeft, RefreshCw, Grid, List, Shuffle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AssignmentCard } from "@/components/AssignmentCard";
@@ -13,6 +13,7 @@ export default function GameResults() {
   const [, params] = useRoute("/game/:code");
   const code = params?.code || "";
   const { data, isLoading, error } = useGame(code);
+  const { mutate: shuffleGame, isPending: isShuffling } = useShuffleGame();
   const [view, setView] = useState<"cards" | "list">("cards");
 
   // Fire confetti on load if data exists
@@ -119,18 +120,40 @@ export default function GameResults() {
             </p>
           </div>
           
-          <Tabs value={view} onValueChange={(v) => setView(v as "cards" | "list")} className="w-full sm:w-auto">
-            <TabsList className="grid w-full grid-cols-2 sm:w-[200px]">
-              <TabsTrigger value="cards">
-                <Grid className="w-4 h-4 mr-2" />
-                Cards
-              </TabsTrigger>
-              <TabsTrigger value="list">
-                <List className="w-4 h-4 mr-2" />
-                List
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+            <Button 
+              onClick={() => shuffleGame(code)}
+              disabled={isShuffling}
+              variant="outline"
+              size="sm"
+              data-testid="button-shuffle"
+            >
+              {isShuffling ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Shuffling...
+                </>
+              ) : (
+                <>
+                  <Shuffle className="w-4 h-4 mr-2" />
+                  Reshuffle
+                </>
+              )}
+            </Button>
+
+            <Tabs value={view} onValueChange={(v) => setView(v as "cards" | "list")} className="w-full sm:w-auto">
+              <TabsList className="grid w-full grid-cols-2 sm:w-[200px]">
+                <TabsTrigger value="cards">
+                  <Grid className="w-4 h-4 mr-2" />
+                  Cards
+                </TabsTrigger>
+                <TabsTrigger value="list">
+                  <List className="w-4 h-4 mr-2" />
+                  List
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
         </div>
 
         <motion.div

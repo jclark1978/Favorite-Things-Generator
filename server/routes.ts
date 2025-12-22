@@ -46,5 +46,20 @@ export async function registerRoutes(
     });
   });
 
+  app.put(api.games.shuffle.path, async (req, res) => {
+    const code = req.params.code;
+    const gameDetails = await storage.shuffleGame(code);
+    
+    if (!gameDetails) {
+      return res.status(404).json({ message: "Game not found" });
+    }
+
+    res.json({
+      game: { id: gameDetails.id, code: gameDetails.code, createdAt: gameDetails.createdAt },
+      players: gameDetails.players,
+      assignments: gameDetails.assignments
+    });
+  });
+
   return httpServer;
 }

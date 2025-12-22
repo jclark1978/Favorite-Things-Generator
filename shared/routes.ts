@@ -48,6 +48,25 @@ export const api = {
         404: errorSchemas.notFound,
       },
     },
+    shuffle: {
+      method: 'PUT' as const,
+      path: '/api/games/:code/shuffle',
+      responses: {
+        200: z.object({
+          game: z.custom<typeof games.$inferSelect>(),
+          players: z.array(z.custom<typeof players.$inferSelect>()),
+          assignments: z.array(z.object({
+            id: z.number(),
+            gameId: z.number(),
+            giverId: z.number(),
+            receiverId: z.number(),
+            giverName: z.string(),
+            receiverName: z.string(),
+          })),
+        }),
+        404: errorSchemas.notFound,
+      },
+    },
   },
 };
 
