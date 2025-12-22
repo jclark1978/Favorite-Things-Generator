@@ -89,3 +89,46 @@ export function useShuffleGame() {
     },
   });
 }
+
+export function useUpdatePlayer() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ code, id, name }: { code: string; id: number; name: string }) => {
+      const url = buildUrl(api.players.update.path, { code, id });
+      const res = await fetch(url, {
+        method: api.players.update.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+
+      if (!res.ok) {
+        if (res.status === 404) {
+          throw new Error("Game or player not found");
+        }
+        if (res.status === 400) {
+          const error = api.players.update.responses[400].parse(await res.json());
+          throw new Error(error.message);
+        }
+        throw new Error("Failed to update player");
+      }
+
+      return api.players.update.responses[200].parse(await res.json());
+    },
+    onSuccess: (_, { code }) => {
+      queryClient.invalidateQueries({ queryKey: [api.games.get.path, code] });
+      toast({
+        title: "Updated!",
+        description: "Player name has been changed.",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error updating player",
+        description: error instanceof Error ? error.message : "Failed to update player",
+        variant: "destructive",
+      });
+    },
+  });
+}

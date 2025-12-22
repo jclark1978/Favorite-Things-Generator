@@ -9,6 +9,7 @@ export interface IStorage {
   createGame(playerNames: string[]): Promise<Game>;
   getGameByCode(code: string): Promise<(Game & { players: Player[], assignments: (Assignment & { giverName: string, receiverName: string })[] }) | undefined>;
   shuffleGame(code: string): Promise<(Game & { players: Player[], assignments: (Assignment & { giverName: string, receiverName: string })[] }) | undefined>;
+  updatePlayer(code: string, playerId: number, newName: string): Promise<(Game & { players: Player[], assignments: (Assignment & { giverName: string, receiverName: string })[] }) | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -146,6 +147,40 @@ export class MemStorage implements IStorage {
     }
 
     // Return updated game data
+    const gameAssignments = Array.from(this.assignments.values()).filter(a => a.gameId === gameId);
+
+    const enrichedAssignments = gameAssignments.map(a => {
+      const giver = this.players.get(a.giverId);
+      const receiver = this.players.get(a.receiverId);
+      return {
+        ...a,
+        giverName: giver?.name || "Unknown",
+        receiverName: receiver?.name || "Unknown",
+      };
+    });
+
+    return {
+      ...game,
+      players: gamePlayers,
+      assignments: enrichedAssignments,
+    };
+  }
+
+  async updatePlayer(code: string, playerId: number, newName: string) {
+    const gameId = this.gameCodeIndex.get(code);
+    if (!gameId) return undefined;
+
+    const game = this.games.get(gameId);
+    if (!game) return undefined;
+
+    // Find and update the player
+    const player = this.players.get(playerId);
+    if (!player || player.gameId !== gameId) return undefined;
+
+    player.name = newName;
+
+    // Return updated game data
+    const gamePlayers = Array.from(this.players.values()).filter(p => p.gameId === gameId);
     const gameAssignments = Array.from(this.assignments.values()).filter(a => a.gameId === gameId);
 
     const enrichedAssignments = gameAssignments.map(a => {

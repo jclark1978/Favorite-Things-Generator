@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 
 interface ResultsTableProps {
-  assignments: { giverName: string; recipients: string[] }[];
+  assignments: { giverId: number; giverName: string; recipients: string[] }[];
 }
 
 export function ResultsTable({ assignments }: ResultsTableProps) {

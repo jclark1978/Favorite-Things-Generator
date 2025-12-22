@@ -61,5 +61,32 @@ export async function registerRoutes(
     });
   });
 
+  app.put(api.players.update.path, async (req, res) => {
+    try {
+      const { code, id } = req.params;
+      const input = api.players.update.input.parse(req.body);
+      
+      const gameDetails = await storage.updatePlayer(code, Number(id), input.name);
+      
+      if (!gameDetails) {
+        return res.status(404).json({ message: "Game or player not found" });
+      }
+
+      res.json({
+        game: { id: gameDetails.id, code: gameDetails.code, createdAt: gameDetails.createdAt },
+        players: gameDetails.players,
+        assignments: gameDetails.assignments
+      });
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({
+          message: err.errors[0].message,
+          field: err.errors[0].path.join('.'),
+        });
+      }
+      throw err;
+    }
+  });
+
   return httpServer;
 }

@@ -68,6 +68,31 @@ export const api = {
       },
     },
   },
+  players: {
+    update: {
+      method: 'PUT' as const,
+      path: '/api/games/:code/players/:id',
+      input: z.object({
+        name: z.string().min(1),
+      }),
+      responses: {
+        200: z.object({
+          game: z.custom<typeof games.$inferSelect>(),
+          players: z.array(z.custom<typeof players.$inferSelect>()),
+          assignments: z.array(z.object({
+            id: z.number(),
+            gameId: z.number(),
+            giverId: z.number(),
+            receiverId: z.number(),
+            giverName: z.string(),
+            receiverName: z.string(),
+          })),
+        }),
+        400: errorSchemas.validation,
+        404: errorSchemas.notFound,
+      },
+    },
+  },
 };
 
 export function buildUrl(path: string, params?: Record<string, string | number>): string {

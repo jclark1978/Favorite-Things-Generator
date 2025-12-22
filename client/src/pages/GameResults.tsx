@@ -45,11 +45,11 @@ export default function GameResults() {
     if (!data) return [];
     
     // Group assignments by giver
-    const grouped = new Map<number, { giverName: string; recipients: string[] }>();
+    const grouped = new Map<number, { giverId: number; giverName: string; recipients: string[] }>();
     
     data.assignments.forEach(a => {
       if (!grouped.has(a.giverId)) {
-        grouped.set(a.giverId, { giverName: a.giverName, recipients: [] });
+        grouped.set(a.giverId, { giverId: a.giverId, giverName: a.giverName, recipients: [] });
       }
       grouped.get(a.giverId)?.recipients.push(a.receiverName);
     });
@@ -168,8 +168,10 @@ export default function GameResults() {
                 <AssignmentCard
                   key={assignment.giverName}
                   giverName={assignment.giverName}
+                  giverId={assignment.giverId}
                   recipients={assignment.recipients}
                   index={index}
+                  gameCode={code}
                 />
               ))}
             </div>
