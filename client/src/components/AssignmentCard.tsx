@@ -1,32 +1,43 @@
 import { motion } from "framer-motion";
-import { Gift, Sparkles, Edit2, Check, X } from "lucide-react";
+import { Gift, Sparkles, Edit2, Check, X, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@shared/routes";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { useUpdatePlayer } from "@/hooks/use-games";
 
 interface AssignmentCardProps {
   giverName: string;
   giverId: number;
-  recipients: string[];
+  familyName?: string;
+  restrictFamily: boolean;
+  recipients: { name: string; familyName?: string | null }[];
   index: number;
   gameCode?: string;
   onEditComplete?: () => void;
 }
 
-export function AssignmentCard({ giverName, giverId, recipients, index, gameCode, onEditComplete }: AssignmentCardProps) {
+export function AssignmentCard({ giverName, giverId, familyName, restrictFamily, recipients, index, gameCode, onEditComplete }: AssignmentCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(giverName);
   const [isSaving, setIsSaving] = useState(false);
   const [displayName, setDisplayName] = useState(giverName);
+  const [restrictValue, setRestrictValue] = useState(restrictFamily);
   const queryClient = useQueryClient();
+  const updatePlayer = useUpdatePlayer();
 
   useEffect(() => {
     setDisplayName(giverName);
     setEditValue(giverName);
   }, [giverName]);
+
+  useEffect(() => {
+    setRestrictValue(restrictFamily);
+  }, [restrictFamily]);
 
   const handleEdit = async () => {
     if (!gameCode || !editValue.trim() || editValue === displayName) {
@@ -36,23 +47,31 @@ export function AssignmentCard({ giverName, giverId, recipients, index, gameCode
 
     setIsSaving(true);
     try {
-      const res = await fetch(`/api/games/${gameCode}/players/${giverId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: editValue }),
-      });
-
-      if (res.ok) {
-        setDisplayName(editValue);
-        setIsEditing(false);
-        // Invalidate and refetch the game data
-        await queryClient.invalidateQueries({ queryKey: [api.games.get.path, gameCode] });
-        onEditComplete?.();
-      }
+      await updatePlayer.mutateAsync({ code: gameCode, id: giverId, name: editValue });
+      setDisplayName(editValue);
+      setIsEditing(false);
+      await queryClient.invalidateQueries({ queryKey: [api.games.get.path, gameCode] });
+      onEditComplete?.();
     } catch (error) {
       console.error("Failed to update player:", error);
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleRestrictToggle = async (nextValue: boolean) => {
+    if (!gameCode) return;
+    setRestrictValue(nextValue);
+    try {
+      await updatePlayer.mutateAsync({
+        code: gameCode,
+        id: giverId,
+        restrictFamily: nextValue,
+      });
+      await queryClient.invalidateQueries({ queryKey: [api.games.get.path, gameCode] });
+    } catch (error) {
+      console.error("Failed to update restriction:", error);
+      setRestrictValue(!nextValue);
     }
   };
 
@@ -116,6 +135,13 @@ export function AssignmentCard({ giverName, giverId, recipients, index, gameCode
                   </button>
                 </div>
               )}
+              {familyName ? (
+                <div className="mt-2">
+                  <Badge variant="outline" className="text-xs bg-muted/60">
+                    {familyName}
+                  </Badge>
+                </div>
+              ) : null}
             </div>
             <div className="bg-primary/10 p-2 rounded-full">
               <Gift className="w-5 h-5 text-primary" />
@@ -134,16 +160,37 @@ export function AssignmentCard({ giverName, giverId, recipients, index, gameCode
                   <span className="flex items-center justify-center w-6 h-6 rounded-full bg-white text-xs font-mono font-bold text-primary border border-primary/20 shadow-sm">
                     {i + 1}
                   </span>
-                  <span className="font-medium">{recipient}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">{recipient.name}</span>
+                    {recipient.familyName ? (
+                      <Badge variant="secondary" className="text-[11px]">
+                        {recipient.familyName}
+                      </Badge>
+                    ) : null}
+                  </div>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="mt-6 pt-4 border-t border-border/50">
+          <div className="mt-6 pt-4 border-t border-border/50 flex items-center justify-between gap-4">
             <p className="text-xs text-center text-muted-foreground italic">
               "A favorite thing that brings joy."
             </p>
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-primary" />
+              <div className="flex items-center gap-2">
+                <Switch
+                  checked={restrictValue}
+                  onCheckedChange={handleRestrictToggle}
+                  disabled={updatePlayer.isPending}
+                  data-testid="toggle-family-restrict"
+                />
+                <span className="text-xs text-muted-foreground">
+                  Limit to 1 per family
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </div>

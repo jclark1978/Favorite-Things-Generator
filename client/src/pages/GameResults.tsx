@@ -43,15 +43,38 @@ export default function GameResults() {
 
   const organizedAssignments = useMemo(() => {
     if (!data) return [];
-    
-    // Group assignments by giver
-    const grouped = new Map<number, { giverId: number; giverName: string; recipients: string[] }>();
+
+    const playerMap = new Map(data.players.map((p) => [p.id, p]));
+
+    const grouped = new Map<
+      number,
+      {
+        giverId: number;
+        giverName: string;
+        giverFamilyName?: string | null;
+        restrictFamily?: boolean;
+        recipients: { name: string; familyName?: string | null }[];
+      }
+    >();
     
     data.assignments.forEach(a => {
+      const giver = playerMap.get(a.giverId);
+      const receiver = playerMap.get(a.receiverId);
+
       if (!grouped.has(a.giverId)) {
-        grouped.set(a.giverId, { giverId: a.giverId, giverName: a.giverName, recipients: [] });
+        grouped.set(a.giverId, { 
+          giverId: a.giverId, 
+          giverName: giver?.name ?? a.giverName, 
+          giverFamilyName: giver?.familyName ?? a.giverFamilyName ?? null,
+          restrictFamily: Boolean(giver?.restrictFamily),
+          recipients: [] 
+        });
       }
-      grouped.get(a.giverId)?.recipients.push(a.receiverName);
+
+      grouped.get(a.giverId)?.recipients.push({
+        name: receiver?.name ?? a.receiverName,
+        familyName: receiver?.familyName ?? a.receiverFamilyName ?? null,
+      });
     });
 
     return Array.from(grouped.values()).sort((a, b) => a.giverName.localeCompare(b.giverName));
@@ -166,9 +189,11 @@ export default function GameResults() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               {organizedAssignments.map((assignment, index) => (
                 <AssignmentCard
-                  key={assignment.giverName}
+                  key={assignment.giverId}
                   giverName={assignment.giverName}
                   giverId={assignment.giverId}
+                  familyName={assignment.giverFamilyName ?? undefined}
+                  restrictFamily={assignment.restrictFamily ?? false}
                   recipients={assignment.recipients}
                   index={index}
                   gameCode={code}

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 
 interface ResultsTableProps {
-  assignments: { giverId: number; giverName: string; recipients: string[] }[];
+  assignments: { giverId: number; giverName: string; giverFamilyName?: string | null; restrictFamily?: boolean; recipients: { name: string; familyName?: string | null }[] }[];
 }
 
 export function ResultsTable({ assignments }: ResultsTableProps) {
@@ -15,7 +15,7 @@ export function ResultsTable({ assignments }: ResultsTableProps) {
 
   const handleCopy = () => {
     const text = assignments.map(a => 
-      `${a.giverName} buys for: ${a.recipients.join(", ")}`
+      `${a.giverName}${a.giverFamilyName ? ` (${a.giverFamilyName})` : ""}${a.restrictFamily ? " [1 per family]" : ""} buys for: ${a.recipients.map(r => `${r.name}${r.familyName ? ` (${r.familyName})` : ""}`).join(", ")}`
     ).join("\n");
     
     navigator.clipboard.writeText(text);
@@ -73,7 +73,7 @@ export function ResultsTable({ assignments }: ResultsTableProps) {
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/10 hover:bg-muted/10">
-              <TableHead className="font-bold text-primary w-[200px]">Giver</TableHead>
+              <TableHead className="font-bold text-primary w-[220px]">Giver</TableHead>
               <TableHead className="text-center">Recipient 1</TableHead>
               <TableHead className="text-center">Recipient 2</TableHead>
               <TableHead className="text-center">Recipient 3</TableHead>
@@ -84,9 +84,34 @@ export function ResultsTable({ assignments }: ResultsTableProps) {
           <TableBody>
             {assignments.map((row, idx) => (
               <TableRow key={idx} className="hover:bg-muted/10">
-                <TableCell className="font-medium font-display text-base text-primary">{row.giverName}</TableCell>
+                <TableCell className="font-medium font-display text-base text-primary">
+                  <div className="flex flex-col gap-1">
+                    <span>{row.giverName}</span>
+                    <div className="flex flex-wrap gap-1 text-xs text-muted-foreground">
+                      {row.giverFamilyName ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-muted/60 border border-border/50">
+                          {row.giverFamilyName}
+                        </span>
+                      ) : null}
+                      {row.restrictFamily ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/30">
+                          1 per family
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </TableCell>
                 {row.recipients.map((recipient, i) => (
-                  <TableCell key={i} className="text-center text-muted-foreground">{recipient}</TableCell>
+                  <TableCell key={i} className="text-center text-muted-foreground">
+                    <div className="flex flex-col items-center gap-1">
+                      <span>{recipient.name}</span>
+                      {recipient.familyName ? (
+                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-muted/40 border border-border/50">
+                          {recipient.familyName}
+                        </span>
+                      ) : null}
+                    </div>
+                  </TableCell>
                 ))}
               </TableRow>
             ))}

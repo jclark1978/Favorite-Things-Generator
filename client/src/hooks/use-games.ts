@@ -95,12 +95,20 @@ export function useUpdatePlayer() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ code, id, name }: { code: string; id: number; name: string }) => {
+    mutationFn: async ({ code, id, name, restrictFamily }: { code: string; id: number; name?: string; restrictFamily?: boolean }) => {
+      const payload: Record<string, any> = {};
+      if (name !== undefined) payload.name = name;
+      if (restrictFamily !== undefined) payload.restrictFamily = restrictFamily;
+
+      if (Object.keys(payload).length === 0) {
+        throw new Error("No updates provided");
+      }
+
       const url = buildUrl(api.players.update.path, { code, id });
       const res = await fetch(url, {
         method: api.players.update.method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
@@ -120,7 +128,7 @@ export function useUpdatePlayer() {
       queryClient.invalidateQueries({ queryKey: [api.games.get.path, code] });
       toast({
         title: "Updated!",
-        description: "Player name has been changed.",
+        description: "Player details have been updated.",
       });
     },
     onError: (error) => {

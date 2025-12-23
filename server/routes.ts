@@ -13,12 +13,22 @@ export async function registerRoutes(
     try {
       const input = api.games.create.input.parse(req.body);
       
-      // Additional validation logic if needed
-      if (new Set(input.playerNames).size !== input.playerNames.length) {
+      // Normalize to a flat list of names for duplicate validation
+      const playerNames =
+        "playerNames" in input && input.playerNames ? input.playerNames : [];
+      const familyMembers =
+        "families" in input && input.families
+          ? input.families.flatMap((fam) => fam.members)
+          : [];
+      const individuals =
+        "individuals" in input && input.individuals ? input.individuals : [];
+
+      const allNames = [...playerNames, ...familyMembers, ...individuals];
+      if (new Set(allNames).size !== allNames.length) {
         return res.status(400).json({ message: "Player names must be unique" });
       }
 
-      const game = await storage.createGame(input.playerNames);
+      const game = await storage.createGame(input);
       res.status(201).json({ code: game.code });
     } catch (err) {
       if (err instanceof z.ZodError) {
@@ -42,6 +52,7 @@ export async function registerRoutes(
     res.json({
       game: { id: gameDetails.id, code: gameDetails.code, createdAt: gameDetails.createdAt },
       players: gameDetails.players,
+      families: gameDetails.families,
       assignments: gameDetails.assignments
     });
   });
@@ -57,6 +68,7 @@ export async function registerRoutes(
     res.json({
       game: { id: gameDetails.id, code: gameDetails.code, createdAt: gameDetails.createdAt },
       players: gameDetails.players,
+      families: gameDetails.families,
       assignments: gameDetails.assignments
     });
   });
@@ -65,8 +77,17 @@ export async function registerRoutes(
     try {
       const { code, id } = req.params;
       const input = api.players.update.input.parse(req.body);
+
+      if (input.name === undefined && input.restrictFamily === undefined) {
+        return res.status(400).json({
+          message: "Provide a name or restriction update",
+        });
+      }
       
-      const gameDetails = await storage.updatePlayer(code, Number(id), input.name);
+      const gameDetails = await storage.updatePlayer(code, Number(id), {
+        newName: input.name,
+        restrictFamily: input.restrictFamily,
+      });
       
       if (!gameDetails) {
         return res.status(404).json({ message: "Game or player not found" });
@@ -75,6 +96,7 @@ export async function registerRoutes(
       res.json({
         game: { id: gameDetails.id, code: gameDetails.code, createdAt: gameDetails.createdAt },
         players: gameDetails.players,
+        families: gameDetails.families,
         assignments: gameDetails.assignments
       });
     } catch (err) {
